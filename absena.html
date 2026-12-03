@@ -41,7 +41,7 @@
   // ============================================================
 
   // >>> GANTI dengan URL Web App Apps Script Anda (.../exec) <<<
-  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwln5klXv82kl-Ul3jPhlBBQv_D5QSNf9HUZM2zK8GBW9uy_kJS81TfH4AO0MhYRuc2UQ/exec";
+  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyTkzgQNZywA6WGOU51jqlJQvu-Bsf7XOgqVwMyJ79s2OADRIlToqYELl8LnxeJ0iIW/exec";
 
   (function(){
     // Peta nama fungsi (dipanggil dari kode asli) -> nama action di router doGet/doPost
@@ -222,7 +222,9 @@
   // Hanya mencatat ke antrian + localStorage, TIDAK ada request jaringan.
   function catatPerubahanDraft(id, mapel, tp, sub, val){
     const key = kunciDraft(id, mapel, tp, sub);
-    antrianDraftNilai.set(key, { barisExcel:id, mapel:mapel, tpKomp:tp, subKomp:sub, nilai:val });
+    const sis = (typeof dataMasterSiswa !== 'undefined') ? dataMasterSiswa.find(x=>x.id===id) : null;
+    const nilaiBersih = (val===null||val===undefined) ? "" : val.toString().trim().replace(",",".");
+    antrianDraftNilai.set(key, { barisExcel:id, nis:(sis?sis.nis:undefined), mapel:mapel, tpKomp:tp, subKomp:sub, nilai:nilaiBersih });
     simpanDraftKeLocalStorage();
     perbaruiBadgeDraft();
   }
@@ -399,11 +401,10 @@
     #mainContent > div:not(#panelKerjaGuru) { max-width: 1400px; width: 100%; margin: 0 auto; }
     #panelKerjaGuru { max-width: 1400px; width: 100%; margin: 0 auto; }
     /* Mode input nilai: kunci tinggi agar hanya tabel yang scroll di dalam.
-       FIX: pakai dvh (tinggi layar HP yang sebenarnya, tanpa address bar) dan
-       overflow:clip (TIDAK bisa digeser programmatic oleh scrollIntoView/fokus
-       keyboard), sehingga header atas & ujung bawah tabel selalu tetap di tempatnya. */
-    body.mode-input-nilai { overflow: hidden; height: 100vh; height: 100dvh; }
-    body.mode-input-nilai #halamanUtama { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; overflow: clip; }
+       --vvh = tinggi area yang BENAR-BENAR terlihat (dihitung JS, mengikuti
+       address bar & keyboard layar), jadi baris terakhir tidak tertutup. */
+    body.mode-input-nilai { overflow: hidden; height: 100vh; height: 100dvh; height: var(--vvh, 100dvh); }
+    body.mode-input-nilai #halamanUtama { height: 100vh; height: 100dvh; height: var(--vvh, 100dvh); min-height: 0; overflow: hidden; overflow: clip; }
     body.mode-input-nilai .app-header { position: relative; flex-shrink: 0; }
     body.mode-input-nilai #mainContent { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; overflow: clip; padding-bottom: 0; }
     body.mode-input-nilai #panelKerjaGuru { flex: 1; display: flex !important; flex-direction: column; min-height: 0; margin-bottom: 0; }
@@ -767,7 +768,23 @@
       #labelBtnSimpan { display: none; } /* di HP sangat kecil, sisakan ikon+badge saja */
       #btnSimpanKeSheet { padding: 8px 10px !important; }
     }
-  </style>
+  
+    /* ★ KOLOM NILAI TIDAK TERPOTONG (desktop, tablet, HP) — tabel boleh melebar & digeser ke samping */
+    .tabel-nilai { width:max-content !important; min-width:100%; }
+    .tabel-nilai td, .tabel-nilai th { white-space:nowrap; }
+    .tabel-nilai td.td-nama { white-space:normal; min-width:160px; }
+    .tabel-nilai .inp-nilai {
+      box-sizing:border-box;
+      width:84px !important; min-width:84px !important;
+      padding:6px 8px !important;
+      text-overflow:clip; overflow:visible;
+      font-variant-numeric:tabular-nums;
+    }
+    .tabel-nilai td.td-rata-nh, .tabel-nilai td.td-nilai-tp, .tabel-nilai td.td-rapor { min-width:64px; }
+    @media (max-width: 768px) {
+      .tabel-nilai .inp-nilai { width:90px !important; min-width:90px !important; font-size:14px !important; padding:6px 8px !important; }
+    }
+</style>
 </head>
 <body>
 
@@ -1451,6 +1468,7 @@
             </tr>
           </thead>
           <tbody id="badanTabelSiswa"></tbody>
+          <tfoot><tr><td colspan="14" style="height:96px;border:0;padding:0;background:transparent;pointer-events:none;"></td></tr></tfoot>
         </table>
       </div>
     </div>
@@ -1765,6 +1783,8 @@
         document.getElementById('inpBMapelSH').value       = k.mapelSH;
         // Terapkan bobot lokal per-user jika ada (override server default)
         muatBobotSidebar();
+        // Urutkan otomatis: kelas dulu, lalu nama (abjad). Siswa baru di baris paling bawah sheet otomatis masuk sesuai abjad.
+        hasil.siswa.sort((a,b)=> a.kelas.localeCompare(b.kelas,'id',{numeric:true}) || a.nama.localeCompare(b.nama,'id'));
         dataMasterSiswa = hasil.siswa;
         const setKelas = new Set(); hasil.siswa.forEach(s=>setKelas.add(s.kelas));
         daftarSemuaKelasSekolah = Array.from(setKelas).sort();
@@ -2043,8 +2063,6 @@
   }
 
   // ===== FULL SCREEN =====
-  // Didukung Chrome/Edge/Firefox (Android, PC) dan Safari iPad.
-  // iPhone tidak mendukung, jadi tombol otomatis disembunyikan.
   function elemenFullscreen() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
   function toggleFullscreen() {
     const de = document.documentElement;
@@ -2063,27 +2081,43 @@
   document.addEventListener('webkitfullscreenchange', perbaruiTombolFullscreen);
   document.addEventListener('DOMContentLoaded', function () {
     const de = document.documentElement;
-    const didukung = !!(de.requestFullscreen || de.webkitRequestFullscreen);
     const b = document.getElementById('btnFullscreen');
-    if (b && didukung) b.style.display = 'flex';
+    if (b && (de.requestFullscreen || de.webkitRequestFullscreen)) b.style.display = 'flex';
   });
 
-  // FIX: scrollIntoView() ikut menggeser SEMUA elemen induk (termasuk yang
-  // overflow:hidden), akibatnya header atas terdorong keluar layar. Fungsi ini
-  // hanya menggulir wadah tabel saja.
+  // ===== SINKRON TINGGI LAYAR (address bar & keyboard layar) =====
+  function sinkronTinggiViewport() {
+    const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    document.documentElement.style.setProperty('--vvh', Math.round(h) + 'px');
+  }
+  sinkronTinggiViewport();
+  window.addEventListener('resize', sinkronTinggiViewport);
+  window.addEventListener('orientationchange', function(){ setTimeout(sinkronTinggiViewport, 300); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', function(){
+    sinkronTinggiViewport();
+    // keyboard muncul/hilang: pastikan sel yang sedang diisi tetap terlihat
+    const a = document.activeElement;
+    if (a && a.closest && a.closest('#badanTabelSiswa')) gulirBarisKeTampil(a.closest('tr'));
+  });
+
+  // Gulir HANYA wadah tabel agar baris tampil penuh (tidak tertutup header tabel
+  // di atas atau tepi/keyboard di bawah). scrollIntoView() sengaja tidak dipakai
+  // karena ikut menggeser halaman dan membuat header atas hilang.
   function gulirBarisKeTampil(tr) {
     const wadah = document.getElementById('wadahTabelNilai');
     if (!wadah || !tr) return;
     const thead = wadah.querySelector('thead');
-    const tinggiHead = thead ? thead.offsetHeight : 0;
-    const atasTr = tr.offsetTop, bawahTr = atasTr + tr.offsetHeight;
-    if (atasTr - tinggiHead < wadah.scrollTop) wadah.scrollTop = atasTr - tinggiHead;
-    else if (bawahTr > wadah.scrollTop + wadah.clientHeight) wadah.scrollTop = bawahTr - wadah.clientHeight;
+    const tinggiHead = thead ? thead.getBoundingClientRect().height : 0;
+    const wr = wadah.getBoundingClientRect();
+    const r  = tr.getBoundingClientRect();
+    const batasAtas  = wr.top + tinggiHead + 4;
+    const batasBawah = wr.top + wadah.clientHeight - 4; // clientHeight = tanpa scrollbar horizontal
+    if (r.top < batasAtas) wadah.scrollTop -= (batasAtas - r.top);
+    else if (r.bottom > batasBawah) wadah.scrollTop += (r.bottom - batasBawah);
   }
 
-  // Pengaman: jika browser (mis. keyboard HP saat fokus ke kolom nilai) mencoba
-  // menggeser halaman, kembalikan ke posisi 0 supaya header tidak hilang.
-  document.addEventListener('focusin', function () {
+  // Pengaman: cegah browser menggeser halaman saat fokus; lalu pastikan sel terlihat.
+  document.addEventListener('focusin', function (e) {
     if (!document.body.classList.contains('mode-input-nilai')) return;
     ['halamanUtama', 'mainContent', 'panelKerjaGuru'].forEach(function (id) {
       const el = document.getElementById(id);
@@ -2091,6 +2125,8 @@
     });
     if (document.documentElement.scrollTop !== 0) document.documentElement.scrollTop = 0;
     if (document.body.scrollTop !== 0) document.body.scrollTop = 0;
+    const tr = e.target && e.target.closest ? e.target.closest('#badanTabelSiswa tr') : null;
+    if (tr) { gulirBarisKeTampil(tr); setTimeout(function(){ gulirBarisKeTampil(tr); }, 350); }
   });
 
   // ===== PASTE DARI EXCEL =====
@@ -2163,7 +2199,7 @@
 
   function updateNilai(id,tp,sub,val) {
     const idx=dataMasterSiswa.findIndex(x=>x.id===id); if(idx===-1) return;
-    const v=val.trim()===""?""  :parseFloat(val);
+    const v=val.trim()===""?""  :parseFloat(val.replace(",","."));
     if(sub==="nilaiAsas") dataMasterSiswa[idx].nilaiAsas=v;
     else if(sub==="kehadiran") dataMasterSiswa[idx].kehadiran=v;
     else dataMasterSiswa[idx].nilaiDetailTP[tp][sub]=v;
@@ -2899,7 +2935,7 @@
           const hadirSiswa=hadirCount>0?Math.round(hadirSum/hadirCount):100;
           dataSiswa.push({noAbsen:row[2],nis:row[1],nama:row[3],kehadiran:hadirSiswa,paket:paket});
         }
-        dataSiswa.sort((a,b)=>a.noAbsen-b.noAbsen);
+        dataSiswa.sort((a,b)=>String(a.nama).localeCompare(String(b.nama),'id'));
         dataAdminSemuaMapelCache = {dataSiswa,daftarMapel,kls};
 
         // Isi dropdown GURU (bukan mapel)
@@ -3123,7 +3159,7 @@
           dataSiswaSesuai.push({noAbsen:res.dataRaw[j][2],nis:res.dataRaw[j][1],nama:res.dataRaw[j][3],kehadiran:hadir,paketNilaiMapel:paketNilaiMapel});
         }
       }
-      dataSiswaSesuai.sort((a,b)=>a.noAbsen-b.noAbsen); rekapObjekLegerTerakhir=dataSiswaSesuai;
+      dataSiswaSesuai.sort((a,b)=>String(a.nama).localeCompare(String(b.nama),'id')); rekapObjekLegerTerakhir=dataSiswaSesuai;
       let html=`<thead><tr style="background:#0a0a14;">
         <th rowspan="2">No</th><th rowspan="2">NIS</th><th rowspan="2">Abs</th><th rowspan="2" style="text-align:left;min-width:180px;">Nama Siswa</th>`;
       daftarMapelTampil.forEach(m=>{html+=`<th colspan="11" style="background:#0f0a14;color:#c0182a;font-size:10px;letter-spacing:0.1em;">${m.toUpperCase()}</th>`;});
