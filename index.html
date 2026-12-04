@@ -1337,6 +1337,10 @@
           <div class="alert alert-info small py-2"><i class="fa-solid fa-circle-info me-1"></i> Masukkan <b>token</b> yang diberikan guru saat pembelajaran, lalu klik <b>Hadir</b>.</div>
           <div id="absenAktifList"></div>
           <div class="card card-item mt-3"><div class="card-body">
+            <h6 class="fw-bold mb-3"><i class="fa-solid fa-chart-pie text-primary me-2"></i>Persentase Kehadiran Saya</h6>
+            <div id="absenPersenBox"><div class="text-muted small"><span class="spinner-border spinner-border-sm me-2"></span>Menghitung persentase...</div></div>
+          </div></div>
+          <div class="card card-item mt-3"><div class="card-body">
             <h6 class="fw-bold mb-3">Riwayat Kehadiran Saya</h6>
             <div class="table-responsive"><table class="table table-sm align-middle mb-0">
               <thead><tr><th>Pertemuan</th><th>Waktu</th><th class="text-center">Status</th></tr></thead>
@@ -1872,7 +1876,7 @@
 
     // Fungsi Helper Pemanggil API Google Apps Script (Bebas Blokir CORS di GitHub Pages)
     // Aksi yang aman diulang otomatis saat server sibuk (submitAbsen aman: server menolak absen ganda)
-    const RETRY_ACTIONS = ['getPresensiNilai','getLmsData','getPengumuman','getNilaiSaya','getSesiAbsenAktif','submitAbsen','getSesiAbsenAdmin','getAbsenDetail','getSiswaList','getNilaiAdmin','getRekapTugasData','getRekapPresensi'];
+    const RETRY_ACTIONS = ['getPresensiNilai','getLmsData','getPengumuman','getNilaiSaya','getSesiAbsenAktif','submitAbsen','getSesiAbsenAdmin','getAbsenDetail','getSiswaList','getNilaiAdmin','getRekapTugasData','getRekapPresensi','getPresensiPersen'];
     const SERVER_BUSY_MSG = 'Server tidak dapat merespons saat ini. Kemungkinan banyak siswa mengakses bersamaan. Tunggu beberapa detik, lalu coba lagi.';
     const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -3592,8 +3596,30 @@
           <td class="text-center"><span class="badge bg-${r.status === 'Hadir' ? 'success' : (r.status === 'Alpa' ? 'danger' : 'secondary')}">${escHtml(r.status)}</span></td></tr>`).join('')
           : '<tr><td colspan="3" class="text-center text-muted py-3">Belum ada riwayat.</td></tr>';
       };
+      muatPersenPresensi();   // persentase dimuat paralel, tidak menahan daftar sesi
       try { await swr('getSesiAbsenAktif', {}, render); }
       catch (err) { box.innerHTML = `<div class="text-danger small">${escHtml(err.message)}</div>`; }
+    }
+
+    // Persentase kehadiran siswa: reguler dan (bila ikut) ekskul, dihitung terpisah
+    async function muatPersenPresensi() {
+      const box = document.getElementById('absenPersenBox'); if (!box) return;
+      const warna = p => p == null ? '#a0aec0' : (p >= 85 ? '#38a169' : (p >= 70 ? '#d69e2e' : '#e53e3e'));
+      const render = res => {
+        if (!res || !res.success) { if (res && res.expired) return; throw new Error(res ? res.message : 'Gagal memuat'); }
+        box.innerHTML = '<div class="row g-3">' + res.grup.map(g => `
+          <div class="col-12 col-md-6"><div class="p-3 rounded-3 border h-100">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-bold small">${escHtml(g.label)}</span>
+              <span class="fw-bold" style="font-size:1.6rem;color:${warna(g.persen)}">${g.persen == null ? '-' : g.persen + '%'}</span>
+            </div>
+            <div style="height:8px;border-radius:6px;background:#edf2f7;overflow:hidden"><div style="height:100%;width:${g.persen || 0}%;background:${warna(g.persen)}"></div></div>
+            <div class="small text-muted mt-2">${g.total ? `Hadir <b>${g.hadir}</b> dari <b>${g.total}</b> pertemuan` : 'Belum ada pertemuan'}</div>
+            ${g.total ? `<div class="small text-muted">Izin ${g.izin} · Sakit ${g.sakit} · Alpa ${g.alpa} · Belum mengisi ${g.belum}</div>` : ''}
+          </div></div>`).join('') + '</div><div class="small text-muted mt-2">Persen = jumlah hadir dibagi seluruh pertemuan. Presensi reguler dan ekskul dihitung terpisah.</div>';
+      };
+      try { await swr('getPresensiPersen', {}, render); }
+      catch (err) { box.innerHTML = '<div class="text-muted small">Persentase belum bisa dimuat. Coba tekan Refresh.</div>'; }
     }
 
     async function submitAbsen(sesiId, btn) {
