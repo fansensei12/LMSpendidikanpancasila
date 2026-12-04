@@ -4161,9 +4161,11 @@
       }
     }
     function rpStat(st) {
-      const c = { H: 0, I: 0, S: 0, A: 0, B: 0 }; let n = 0;
-      st.forEach(x => { if (x !== '-') { n++; c[x]++; } });
-      return Object.assign(c, { n: n, pct: n ? Math.round(c.H / n * 100) : null });
+      // Persen berbobot: bobot dikirim server (BOBOT_PRESENSI); cadangan bila belum ada: Hadir 100%, Sakit 50%, Izin 35%, Alpa/Belum 0%
+      const w = (rpData && rpData.bobot) || { H: 1, I: 0.35, S: 0.5, A: 0, B: 0 };
+      const c = { H: 0, I: 0, S: 0, A: 0, B: 0 }; let n = 0, skor = 0;
+      st.forEach(x => { if (x !== '-') { n++; c[x]++; skor += (w[x] || 0); } });
+      return Object.assign(c, { n: n, pct: n ? Math.round(skor / n * 100) : null });
     }
     function rpPctColor(p) { return p == null ? '#a0aec0' : (p >= 85 ? '#38a169' : (p >= 70 ? '#d69e2e' : '#e53e3e')); }
 
@@ -4206,6 +4208,7 @@
         <div class="d-flex flex-wrap gap-2 mb-2 small align-items-center">
           ${['H', 'I', 'S', 'A', 'B'].map(k => `<span>${rpChip(k)} ${{ H: 'Hadir', I: 'Izin', S: 'Sakit', A: 'Alpa', B: 'Belum mengisi' }[k]} <b>${tot[k]}</b></span>`).join('<span class="text-muted">·</span>')}
         </div>
+        <div class="small text-muted mb-2">Nilai kehadiran: ${['H', 'S', 'I', 'A', 'B'].map(k => `${{ H: 'Hadir', S: 'Sakit', I: 'Izin', A: 'Alpa', B: 'Belum mengisi' }[k]} ${Math.round(((d.bobot || { H: 1, I: 0.35, S: 0.5, A: 0, B: 0 })[k] || 0) * 100)}%`).join(' · ')}. Persen = rata-rata nilai seluruh pertemuan.</div>
         ${d.terpotong ? `<div class="alert alert-warning py-2 small">Hanya <b>${d.sesi.length} pertemuan terbaru</b> yang ditampilkan dari total ${d.totalSesi}. Persempit rentang tanggal untuk melihat pertemuan lainnya.</div>` : ''}
         ${!d.sesi.length ? '<div class="alert alert-info py-2 small">Belum ada sesi presensi pada target / rentang tanggal ini.</div>' : `
         <div class="card card-item"><div class="card-body">
@@ -4276,7 +4279,7 @@
     function rpUnduh() {
       const d = rpData; if (!d) return;
       const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-      const head = ['NIS', 'Nama', 'Rombel'].concat(d.sesi.map(x => rpTglPanjang(x.tanggal) + ' - ' + x.judul), ['Hadir', 'Izin', 'Sakit', 'Alpa', 'Belum', 'Total Pertemuan', 'Persen Hadir']);
+      const head = ['NIS', 'Nama', 'Rombel'].concat(d.sesi.map(x => rpTglPanjang(x.tanggal) + ' - ' + x.judul), ['Hadir', 'Izin', 'Sakit', 'Alpa', 'Belum', 'Total Pertemuan', 'Persen Kehadiran (berbobot)']);
       const lines = [head.map(q).join(';')];
       rpRows().forEach(r => lines.push([r.s.nis, r.s.nama, r.s.rombel].concat(r.s.st.map(c => c === '-' ? '' : c), [r.t.H, r.t.I, r.t.S, r.t.A, r.t.B, r.t.n, r.t.pct == null ? '' : r.t.pct]).map(q).join(';')));
       const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
