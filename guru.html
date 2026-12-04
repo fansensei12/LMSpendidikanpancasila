@@ -628,6 +628,7 @@
     .rp-B { background: #e2e8f0; color: #4a5568; } .rp-dash { color: #cbd5e0; }
     .rp-bar { height: 6px; border-radius: 4px; background: #edf2f7; min-width: 60px; overflow: hidden; }
     .rp-bar > i { display: block; height: 100%; }
+    .rp-pct::after { content: '%'; }   /* tanda % hanya tampilan, tidak ikut tersalin saat Ctrl+C */
     .rp-seg { display: inline-flex; border: 1.5px solid #cbd5e0; border-radius: 9px; overflow: hidden; }
     .rp-seg button { border: 0; background: #fff; padding: 5px 12px; font-size: .78rem; font-weight: 600; color: #718096; }
     .rp-seg button.active { background: #2b6cb0; color: #fff; }
@@ -4219,6 +4220,7 @@
                 <option value="nama" ${rpSort === 'nama' ? 'selected' : ''}>Urut: Rombel & nama</option>
                 <option value="rendah" ${rpSort === 'rendah' ? 'selected' : ''}>Urut: Kehadiran terendah</option>
               </select>
+              <button type="button" class="btn btn-sm btn-outline-primary fw-bold" onclick="rpSalinPersen()"><i class="fa-regular fa-copy me-1"></i> Salin %</button>
               <button type="button" class="btn btn-sm btn-success fw-bold" onclick="rpUnduh()"><i class="fa-solid fa-file-arrow-down me-1"></i> Unduh CSV</button>
             </div>
           </div>
@@ -4238,7 +4240,7 @@
       const d = rpData, rows = rpRows(), box = document.getElementById('rpTableBox');
       if (!rows.length) { box.innerHTML = '<div class="text-muted text-center py-4 small">Tidak ada siswa yang cocok dengan pencarian.</div>'; return; }
       const pctCell = t => t.pct == null ? '<span class="text-muted">-</span>' :
-        `<div class="d-flex align-items-center gap-2 justify-content-center"><b style="color:${rpPctColor(t.pct)};min-width:38px">${t.pct}%</b><div class="rp-bar"><i style="width:${t.pct}%;background:${rpPctColor(t.pct)}"></i></div></div>`;
+        `<div class="d-flex align-items-center gap-2 justify-content-center"><b class="rp-pct" style="color:${rpPctColor(t.pct)};min-width:38px">${t.pct}</b><div class="rp-bar"><i style="width:${t.pct}%;background:${rpPctColor(t.pct)}"></i></div></div>`;
       let html;
       if (rpView === 'siswa') {
         html = `<div class="rp-scroll"><table class="rp-table"><thead><tr>
@@ -4254,18 +4256,29 @@
           `<th>H</th><th>I</th><th>S</th><th>A</th><th>%</th></tr></thead><tbody>` +
           rows.map(r => `<tr><td class="rp-left rp-sticky"><b>${escHtml(r.s.nama)}</b></td><td>${escHtml(r.s.rombel)}</td>` +
             r.s.st.map(c => `<td>${rpChip(c)}</td>`).join('') +
-            `<td>${r.t.H}</td><td>${r.t.I}</td><td>${r.t.S}</td><td>${r.t.A}</td><td><b style="color:${rpPctColor(r.t.pct)}">${r.t.pct == null ? '-' : r.t.pct + '%'}</b></td></tr>`).join('') +
+            `<td>${r.t.H}</td><td>${r.t.I}</td><td>${r.t.S}</td><td>${r.t.A}</td><td><b${r.t.pct == null ? '' : ' class="rp-pct"'} style="color:${rpPctColor(r.t.pct)}">${r.t.pct == null ? '-' : r.t.pct}</b></td></tr>`).join('') +
           '</tbody></table></div><div class="small text-muted mt-2">H = Hadir · I = Izin · S = Sakit · A = Alpa · B = Belum mengisi · · = bukan sesi untuk siswa ini</div>';
       }
       box.innerHTML = html;
     }
 
+    // Salin kolom persen saja (urutan sama dengan tabel), 1 angka per baris tanpa tanda %, siap ditempel ke Excel / Google Sheets sebagai nilai
+    async function rpSalinPersen() {
+      if (!rpData) return;
+      const rows = rpRows(), teks = rows.map(r => r.t.pct == null ? '' : String(r.t.pct)).join('\n');
+      try { await navigator.clipboard.writeText(teks); }
+      catch (e) {
+        const ta = document.createElement('textarea'); ta.value = teks; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} ta.remove();
+      }
+      Popup.info('Kolom persen (' + rows.length + ' baris, angka tanpa tanda %) sudah disalin. Tempel dengan Ctrl+V.', 'Tersalin');
+    }
     function rpUnduh() {
       const d = rpData; if (!d) return;
       const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
       const head = ['NIS', 'Nama', 'Rombel'].concat(d.sesi.map(x => rpTglPanjang(x.tanggal) + ' - ' + x.judul), ['Hadir', 'Izin', 'Sakit', 'Alpa', 'Belum', 'Total Pertemuan', 'Persen Hadir']);
       const lines = [head.map(q).join(';')];
-      rpRows().forEach(r => lines.push([r.s.nis, r.s.nama, r.s.rombel].concat(r.s.st.map(c => c === '-' ? '' : c), [r.t.H, r.t.I, r.t.S, r.t.A, r.t.B, r.t.n, r.t.pct == null ? '' : r.t.pct + '%']).map(q).join(';')));
+      rpRows().forEach(r => lines.push([r.s.nis, r.s.nama, r.s.rombel].concat(r.s.st.map(c => c === '-' ? '' : c), [r.t.H, r.t.I, r.t.S, r.t.A, r.t.B, r.t.n, r.t.pct == null ? '' : r.t.pct]).map(q).join(';')));
       const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
