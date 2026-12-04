@@ -4317,6 +4317,7 @@
       try { await swr('getSiswaList', {}, res => { if (res && res.success) got = res; }); } catch (e) {}
       if (!got) { box.innerHTML = '<div class="text-danger small text-center py-3">Gagal memuat daftar siswa. Coba lagi.</div>'; return; }
       pcSiswa = got.siswa.filter(s => pcCocok(target, s));
+      if (target === 'KODING') pcSiswa.sort((a, b) => ((a.kdOrd == null ? 9999 : a.kdOrd) - (b.kdOrd == null ? 9999 : b.kdOrd)) || a.nama.localeCompare(b.nama));   // urutan khusus Ekskul Koding
       pcStatus = pcSiswa.map(() => 'Hadir');
       pcRender();
     }
