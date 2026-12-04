@@ -3616,7 +3616,7 @@
             <div style="height:8px;border-radius:6px;background:#edf2f7;overflow:hidden"><div style="height:100%;width:${g.persen || 0}%;background:${warna(g.persen)}"></div></div>
             <div class="small text-muted mt-2">${g.total ? `Hadir <b>${g.hadir}</b> dari <b>${g.total}</b> pertemuan` : 'Belum ada pertemuan'}</div>
             ${g.total ? `<div class="small text-muted">Izin ${g.izin} · Sakit ${g.sakit} · Alpa ${g.alpa} · Belum mengisi ${g.belum}</div>` : ''}
-          </div></div>`).join('') + '</div><div class="small text-muted mt-2">Persen = jumlah hadir dibagi seluruh pertemuan. Presensi reguler dan ekskul dihitung terpisah.</div>';
+          </div></div>`).join('') + '</div><div class="small text-muted mt-2">Nilai kehadiran: ' + [['Hadir', 'Hadir'], ['Sakit', 'Sakit'], ['Izin', 'Izin'], ['Alpa', 'Alpa'], ['Belum', 'Belum mengisi']].map(k => k[1] + ' ' + Math.round(((res.bobot || {})[k[0]] || 0) * 100) + '%').join(' · ') + '. Persen = rata-rata nilai seluruh pertemuan; reguler dan ekskul dihitung terpisah.</div>';
       };
       try { await swr('getPresensiPersen', {}, render); }
       catch (err) { box.innerHTML = '<div class="text-muted small">Persentase belum bisa dimuat. Coba tekan Refresh.</div>'; }
