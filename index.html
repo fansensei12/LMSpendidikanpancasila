@@ -1184,7 +1184,7 @@
         <div id="nilaiSayaSection" class="d-none">
           <div class="row g-3 mb-3">
             <div class="col-md-4"><div class="stat-box shadow-sm"><div class="stat-icon bg-primary bg-opacity-10 text-primary"><i class="fa-solid fa-list-check"></i></div><div><div class="text-muted small fw-semibold">Jumlah Penilaian</div><h4 class="fw-bold mb-0 text-dark" id="nilaiCount">0</h4></div></div></div>
-            <div class="col-md-4"><div class="stat-box shadow-sm"><div class="stat-icon bg-success bg-opacity-10 text-success"><i class="fa-solid fa-chart-line"></i></div><div><div class="text-muted small fw-semibold">Rata-rata Nilai</div><h4 class="fw-bold mb-0 text-success" id="nilaiAvg">-</h4></div></div></div>
+            <div class="col-md-4"><div class="stat-box shadow-sm"><div class="stat-icon bg-danger bg-opacity-10 text-danger"><i class="fa-solid fa-arrow-trend-down"></i></div><div><div class="text-muted small fw-semibold">Nilai Terendah</div><h4 class="fw-bold mb-0 text-danger" id="nilaiMin">-</h4></div></div></div>
             <div class="col-md-4"><div class="stat-box shadow-sm"><div class="stat-icon bg-warning bg-opacity-10 text-warning"><i class="fa-solid fa-trophy"></i></div><div><div class="text-muted small fw-semibold">Nilai Tertinggi</div><h4 class="fw-bold mb-0 text-dark" id="nilaiMax">-</h4></div></div></div>
           </div>
           <div class="card card-item border-top border-success border-4 p-3 p-md-4">
@@ -2974,7 +2974,7 @@
         if (!res || !res.success) { if (res && res.expired) return; throw new Error(res ? res.message : 'Gagal memuat'); }
         const list = res.data || [];
         document.getElementById('nilaiCount').textContent = list.length;
-        document.getElementById('nilaiAvg').textContent = list.length ? (list.reduce((a, b) => a + b.nilai, 0) / list.length).toFixed(1) : '-';
+        document.getElementById('nilaiMin').textContent = list.length ? Math.min(...list.map(x => x.nilai)) : '-';
         document.getElementById('nilaiMax').textContent = list.length ? Math.max(...list.map(x => x.nilai)) : '-';
         tbody.innerHTML = list.length ? list.map(n => `
           <tr><td class="fw-semibold">${escHtml(n.judul)}</td>
