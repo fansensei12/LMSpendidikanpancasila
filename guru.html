@@ -118,7 +118,19 @@
       flex-direction: column;
       transition: transform 0.3s ease-in-out;
       z-index: 1050;
+      /* Sidebar menempel setinggi layar & digulir sendiri; gulir di sidebar TIDAK ikut menggulir konten di tengah */
+      position: sticky;
+      top: 0;
+      align-self: flex-start;
+      height: 100vh;
+      height: 100dvh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255,255,255,0.25) transparent;
     }
+    .sidebar::-webkit-scrollbar { width: 6px; }
+    .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); border-radius: 6px; }
     .sidebar-brand {
       padding: 1.3rem 1rem 1rem;
       text-align: center;
@@ -248,6 +260,14 @@
       flex-shrink: 0;
     }
     .btn-hamburger:active { transform: scale(0.95); }
+    .btn-fs {
+      background: #fff; color: #1a365d; border: 1px solid #e2e8f0;
+      width: 40px; height: 40px; border-radius: 10px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 1rem; flex-shrink: 0; transition: background .15s;
+    }
+    .btn-fs:hover { background: #edf2f7; }
+    .btn-fs:active { transform: scale(0.95); }
 
     /* ===== TABLET: sidebar bisa disembunyikan / ditampilkan lewat tombol ☰ di header (pilihan diingat di perangkat) ===== */
     @media (min-width: 769px) and (max-width: 1199px), (min-width: 1200px) and (max-width: 1400px) and (pointer: coarse) {
@@ -877,6 +897,7 @@
           </div>
         </div>
         <div class="d-flex align-items-center gap-2">
+          <button type="button" id="btnFullscreen" class="btn-fs" onclick="toggleFullscreen()" title="Layar penuh" aria-label="Layar penuh"><i class="fa-solid fa-expand"></i></button>
           <button type="button" id="menu-PERPUS" class="btn-perpus" onclick="openPerpustakaanView()" title="Perpustakaan Sumber Ajar" aria-label="Perpustakaan"><i class="fa-solid fa-book-open-reader"></i><span class="d-none d-md-inline">Perpustakaan</span></button>
           <button type="button" id="onlineChip" class="btn online-chip d-none" onclick="openOnlineList()" title="Sedang online"><i class="fa-solid fa-circle fa-2xs"></i><span id="onlineCount">0</span> online</button>
           <div class="position-relative" id="profileMenuWrap">
@@ -2191,6 +2212,29 @@
       syncHamburger();
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applySidebarPref); else applySidebarPref();
+
+    // ===== Layar penuh (tombol di header). Keluar: klik tombol lagi atau tekan Esc =====
+    function fsElemen() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+    function toggleFullscreen() {
+      const el = document.documentElement;
+      try {
+        if (fsElemen()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+        else { (el.requestFullscreen || el.webkitRequestFullscreen).call(el); }
+      } catch (e) {}
+    }
+    function syncFullscreenBtn() {
+      const b = document.getElementById('btnFullscreen'); if (!b) return;
+      const on = !!fsElemen();
+      b.title = on ? 'Keluar dari layar penuh' : 'Layar penuh';
+      b.setAttribute('aria-label', b.title);
+      b.innerHTML = '<i class="fa-solid ' + (on ? 'fa-compress' : 'fa-expand') + '"></i>';
+    }
+    document.addEventListener('fullscreenchange', syncFullscreenBtn);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenBtn);
+    (function () {   // sembunyikan tombol bila browser tidak mendukung (mis. iPhone)
+      const hide = () => { const b = document.getElementById('btnFullscreen'); if (b && !(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) b.style.display = 'none'; };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hide); else hide();
+    })();
     window.addEventListener('resize', applySidebarPref);
 
     function toggleSidebar() {
