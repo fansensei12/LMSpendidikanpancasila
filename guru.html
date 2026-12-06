@@ -519,10 +519,20 @@
     #adminPanel.panel-collapsed .panel-chevron { transform: rotate(-90deg); }
     /* ===== REKAP NILAI (GURU) ===== */
     #rnWrap { max-height: 68vh; overflow: auto; border: 1px solid #e5e9f0; border-radius: 10px; }
-    #rnTable { margin: 0; font-size: .86rem; }
-    #rnTable thead th { position: sticky; top: 0; background: #f1f5f9; z-index: 2; white-space: nowrap; text-align: center; vertical-align: middle; }
-    #rnTable .rn-nama { position: sticky; left: 0; background: #fff; z-index: 1; min-width: 160px; text-align: left; }
-    #rnTable thead th.rn-nama { z-index: 3; background: #f1f5f9; }
+    #rnTable { margin: 0; font-size: .86rem; width: auto; border-collapse: separate; border-spacing: 0; }
+    /* Tabel berkotak (garis di semua sel) & rapat */
+    #rnTable > :not(caption) > * > * { border-right: 1px solid #cfd8e3; border-bottom: 1px solid #cfd8e3; padding: 3px 8px; line-height: 1.3; }
+    #rnTable > :not(caption) > * > *:first-child { border-left: 1px solid #cfd8e3; }
+    #rnTable thead th { position: sticky; top: 0; background: #e8eef6; z-index: 2; text-align: center; vertical-align: middle; border-top: 1px solid #cfd8e3; }
+    /* Judul penilaian panjang: kolom tidak melebar, judul turun ke baris berikutnya & dibesarkan */
+    #rnTable thead th { white-space: normal; word-break: break-word; min-width: 92px; max-width: 150px; font-size: .92rem; line-height: 1.25; padding: 7px 8px; }
+    #rnTable thead th:nth-child(-n+4) { min-width: 0; max-width: none; white-space: nowrap; }
+    #rnTable tbody tr:nth-child(even) > td { background: #f7f9fc; }
+    #rnTable tbody tr:hover > td { background: #eaf2fb; }
+    #rnTable .rn-nama { position: sticky; left: 0; background: #fff; z-index: 1; min-width: 190px; text-align: left; white-space: nowrap; }
+    #rnTable tbody tr:nth-child(even) > td.rn-nama { background: #f7f9fc; }
+    #rnTable tbody tr:hover > td.rn-nama { background: #eaf2fb; }
+    #rnTable thead th.rn-nama { z-index: 3; background: #e8eef6; }
     #rnTable .rn-copy { border: 0; background: transparent; color: #a0aec0; padding: 0 3px; margin-left: 4px; font-size: .75rem; line-height: 1; border-radius: 5px; cursor: pointer; }
     #rnTable .rn-copy:hover, #rnTable .rn-copy:active { color: #2b6cb0; background: #e2e8f0; }
     #rnTable tfoot td { position: sticky; bottom: 0; background: #f8fafc; font-weight: 700; text-align: center; border-top: 2px solid #cbd5e1; }
