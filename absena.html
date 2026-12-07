@@ -480,6 +480,13 @@
     .td-rapor.rapor-kuning { color:#fbbf24 !important; background:rgba(251,191,36,0.10) !important; }
     .td-rapor.rapor-orange { color:#38bdf8 !important; background:rgba(56,189,248,0.12) !important; }
     .td-rapor.rapor-hijau  { color:#34d399 !important; background:rgba(52,211,153,0.10) !important; }
+    /* Seleksi sel untuk salin */
+    .inp-nilai.sel-nilai { background:rgba(167,139,250,0.30) !important; box-shadow:inset 0 0 0 2px #a78bfa !important; }
+    body.sedang-pilih-sel, body.sedang-pilih-sel * { user-select:none !important; -webkit-user-select:none !important; }
+    #wadahTabelNilai thead th:nth-child(n+4):nth-child(-n+7),
+    #wadahTabelNilai thead th:nth-child(9),
+    #wadahTabelNilai thead th:nth-child(12),
+    #wadahTabelNilai thead th:nth-child(13) { cursor:pointer; }
     .inp-nilai:focus { background:rgba(192,24,42,0.12); border-color:rgba(192,24,42,0.5); }
     .inp-nh:focus { background:rgba(234,179,8,0.1); border-color:rgba(234,179,8,0.4); }
     .inp-sh:focus { background:rgba(249,115,22,0.1); border-color:rgba(249,115,22,0.4); }
@@ -1431,6 +1438,7 @@
           <button onclick="pemicuHapusNilaiTPAktif()" class="btn-danger"><span class="material-icons-round" style="font-size:15px;">clear_all</span> Kosongkan TP</button>
           <button onclick="pemicuHapusNilaiAsasKelas()" class="btn-warning"><span class="material-icons-round" style="font-size:15px;">backspace</span> Kosongkan ASAS</button>
           <button onclick="unduhSemuaNilaiLengkap()" class="btn-success"><span class="material-icons-round" style="font-size:15px;">table_chart</span> Unduh Semua Nilai</button>
+          <button id="btnSalinPilihan" onclick="salinPilihanNilai()" class="btn-primary" title="Seret mouse / Shift+klik untuk memilih sel, klik judul kolom untuk pilih satu kolom, lalu Ctrl+C"><span class="material-icons-round" style="font-size:15px;">content_copy</span> Salin Pilihan</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <select id="selectKelas" onchange="simpanMemoriDropdownKelas();pemicuGantiKelasOptis();" class="sel-dark"></select>
@@ -1906,6 +1914,7 @@
     // Reset kotak pencarian saat ganti kelas/TP
     const inputCari = document.getElementById('inputCariSiswa');
     if (inputCari) { inputCari.value=''; document.getElementById('btnHapusCari').style.display='none'; document.getElementById('infoCariSiswa').style.display='none'; }
+    bersihkanPilihanSel();
     tbody.innerHTML=""; let no=1; const tpAktif=dapatkanInformasiTPAktif();
 
     dataMasterSiswa.forEach(s => {
@@ -2151,6 +2160,177 @@
     if (tr) { gulirBarisKeTampil(tr); setTimeout(function(){ gulirBarisKeTampil(tr); }, 350); }
   });
 
+  // ===== PILIH & SALIN NILAI =====
+  // Seret mouse / Shift+klik = pilih rentang sel | klik judul kolom = pilih 1 kolom
+  // Ctrl+C atau tombol "Salin Pilihan" = salin (format tab, bisa ditempel ke Excel / tabel ini)
+  let selA = null, selB = null, sedangSeret = false;
+  const HEADER_KE_KOLOM = {3:0, 4:1, 5:2, 6:3, 8:4, 11:5, 12:6}; // indeks <th> → data-col
+
+  function rentangPilihanAktif() {
+    if (!selA || !selB) return null;
+    const r = {
+      rmin: Math.min(selA.r, selB.r), rmax: Math.max(selA.r, selB.r),
+      cmin: Math.min(selA.c, selB.c), cmax: Math.max(selA.c, selB.c)
+    };
+    return (r.rmin === r.rmax && r.cmin === r.cmax) ? null : r;
+  }
+
+  function inputDalamRentang(r) {
+    const hasil = [];
+    document.querySelectorAll('#badanTabelSiswa tr').forEach(tr => {
+      if (tr.style.display === 'none') return;
+      const ri = parseInt(tr.dataset.row);
+      if (ri < r.rmin || ri > r.rmax) return;
+      const baris = [];
+      for (let c = r.cmin; c <= r.cmax; c++) {
+        const inp = tr.querySelector(`input[data-col="${c}"]`);
+        if (inp) baris.push(inp);
+      }
+      hasil.push(baris);
+    });
+    return hasil;
+  }
+
+  function sorotPilihan() {
+    document.querySelectorAll('#badanTabelSiswa .inp-nilai.sel-nilai').forEach(i => i.classList.remove('sel-nilai'));
+    const r = rentangPilihanAktif();
+    if (!r) return;
+    inputDalamRentang(r).forEach(b => b.forEach(i => i.classList.add('sel-nilai')));
+  }
+
+  function bersihkanPilihanSel() {
+    selA = selB = null; sedangSeret = false;
+    document.body.classList.remove('sedang-pilih-sel');
+    document.querySelectorAll('#badanTabelSiswa .inp-nilai.sel-nilai').forEach(i => i.classList.remove('sel-nilai'));
+  }
+
+  function pilihKolomPenuh(c1, c2) {
+    const rows = Array.from(document.querySelectorAll('#badanTabelSiswa tr')).filter(tr => tr.style.display !== 'none');
+    if (!rows.length) return;
+    selA = { r: parseInt(rows[0].dataset.row), c: Math.min(c1, c2) };
+    selB = { r: parseInt(rows[rows.length - 1].dataset.row), c: Math.max(c1, c2) };
+    sorotPilihan();
+  }
+
+  function teksPilihanTSV() {
+    const r = rentangPilihanAktif();
+    if (!r) return null;
+    const baris = inputDalamRentang(r);
+    return { teks: baris.map(b => b.map(i => i.value).join('\t')).join('\n'),
+             jumlah: baris.reduce((n, b) => n + b.length, 0) };
+  }
+
+  function posisiDariElemen(el) {
+    if (!el || !el.closest) return null;
+    const td = el.closest('#badanTabelSiswa td');
+    const inp = td ? td.querySelector('.inp-nilai') : null;
+    return inp ? { r: parseInt(inp.dataset.row), c: parseInt(inp.dataset.col) } : null;
+  }
+
+  document.addEventListener('mousedown', function(e) {
+    const th = e.target.closest ? e.target.closest('#wadahTabelNilai thead th') : null;
+    if (th) {
+      const idx = Array.from(th.parentNode.children).indexOf(th);
+      if (idx in HEADER_KE_KOLOM) {
+        e.preventDefault();
+        const c = HEADER_KE_KOLOM[idx];
+        if (e.shiftKey && selA) pilihKolomPenuh(selA.c, c); else pilihKolomPenuh(c, c);
+      }
+      return;
+    }
+    const inp = e.target.closest ? e.target.closest('#badanTabelSiswa .inp-nilai') : null;
+    if (!inp) {
+      if (!(e.target.closest && e.target.closest('#btnSalinPilihan'))) bersihkanPilihanSel();
+      return;
+    }
+    const pos = { r: parseInt(inp.dataset.row), c: parseInt(inp.dataset.col) };
+    if (e.shiftKey && selA) {
+      e.preventDefault();
+      selB = pos; sorotPilihan();
+      return;
+    }
+    selA = pos; selB = pos; sedangSeret = true;
+    sorotPilihan();
+  });
+
+  document.addEventListener('mousemove', function(e) {
+    if (!sedangSeret) return;
+    const pos = posisiDariElemen(document.elementFromPoint(e.clientX, e.clientY));
+    if (!pos || (pos.r === selB.r && pos.c === selB.c)) return;
+    selB = pos;
+    sorotPilihan();
+    if (rentangPilihanAktif()) {
+      document.body.classList.add('sedang-pilih-sel');
+      const sel = window.getSelection(); if (sel) sel.removeAllRanges();
+    }
+  });
+
+  document.addEventListener('mouseup', function() {
+    sedangSeret = false;
+    document.body.classList.remove('sedang-pilih-sel');
+  });
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && selA) bersihkanPilihanSel();
+  });
+
+  // Ctrl+C / Cmd+C
+  document.addEventListener('copy', function(e) {
+    const hasil = teksPilihanTSV();
+    if (hasil) {
+      e.clipboardData.setData('text/plain', hasil.teks);
+      e.preventDefault();
+      tampilToastSalin(`${hasil.jumlah} sel disalin`);
+      return;
+    }
+    // Satu sel tanpa teks yang diblok → salin isi selnya
+    const a = document.activeElement;
+    if (a && a.classList && a.classList.contains('inp-nilai') && a.closest('#badanTabelSiswa')
+        && a.selectionStart === a.selectionEnd && a.value !== '') {
+      e.clipboardData.setData('text/plain', a.value);
+      e.preventDefault();
+      tampilToastSalin('1 sel disalin');
+    }
+  });
+
+  // Tombol "Salin Pilihan"
+  function salinPilihanNilai() {
+    const hasil = teksPilihanTSV();
+    if (!hasil) { tampilToastSalin('Pilih sel dulu: seret mouse, Shift+klik, atau klik judul kolom'); return; }
+    const sukses = () => tampilToastSalin(`${hasil.jumlah} sel disalin`);
+    const cadangan = () => {
+      const ta = document.createElement('textarea');
+      ta.value = hasil.teks; ta.style.cssText = 'position:fixed;opacity:0;';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); sukses(); } catch (err) { tampilToastSalin('Gagal menyalin'); }
+      document.body.removeChild(ta);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(hasil.teks).then(sukses).catch(cadangan);
+    } else cadangan();
+  }
+
+  function tampilToastSalin(pesan) {
+    let toast = document.getElementById('toastSalin');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'toastSalin';
+      toast.style.cssText = `position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(60px);
+        background:linear-gradient(135deg,#5b21b6,#4c1d95);color:#fff;font-size:12px;font-weight:800;
+        padding:10px 22px;border-radius:40px;border:1px solid rgba(167,139,250,0.4);
+        box-shadow:0 8px 30px rgba(0,0,0,0.5);z-index:9999;transition:all 0.35s cubic-bezier(0.34,1.56,0.64,1);
+        display:flex;align-items:center;gap:8px;white-space:nowrap;opacity:0;`;
+      toast.innerHTML = `<span class="material-icons-round" style="font-size:16px;">content_copy</span><span id="toastSalinMsg"></span>`;
+      document.body.appendChild(toast);
+    }
+    document.getElementById('toastSalinMsg').innerText = pesan;
+    setTimeout(() => { toast.style.opacity='1'; toast.style.transform='translateX(-50%) translateY(0)'; }, 10);
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => {
+      toast.style.opacity='0'; toast.style.transform='translateX(-50%) translateY(60px)';
+    }, 2500);
+  }
+
   // ===== PASTE DARI EXCEL =====
   // Format paste Excel: kolom dipisah TAB, baris dipisah newline
   // Paste bisa mulai dari sel mana saja dan menyebar ke bawah & kanan
@@ -2159,14 +2339,34 @@
     const raw = (e.clipboardData || window.clipboardData).getData('text');
     if (!raw) return;
 
-    const startRow = parseInt(inp.dataset.row);
-    const startCol = parseInt(inp.dataset.col);
+    let startRow = parseInt(inp.dataset.row);
+    let startCol = parseInt(inp.dataset.col);
 
-    // Parse data paste — pisahkan baris & kolom
-    const barisPaste = raw.trim().split(/\r?\n/).map(b => b.split('\t'));
+    // Parse data paste — pisahkan baris & kolom (jangan trim awal supaya sel kosong di depan tidak hilang)
+    const barisPaste = raw.replace(/[\r\n]+$/, '').split(/\r?\n/).map(b => b.split('\t'));
 
     let totalSimpan = 0;
     const subMap = ['nh1','nh2','nh3','nh4','sh','nilaiAsas','kehadiran'];
+
+    // Jika ada sel terpilih & sel aktif ada di dalamnya:
+    //  - 1 nilai saja  → isi ke SEMUA sel terpilih
+    //  - banyak nilai  → mulai tempel dari sel kiri-atas pilihan
+    const rng = rentangPilihanAktif();
+    const rr = parseInt(inp.dataset.row), cc = parseInt(inp.dataset.col);
+    if (rng && rr >= rng.rmin && rr <= rng.rmax && cc >= rng.cmin && cc <= rng.cmax) {
+      if (barisPaste.length === 1 && barisPaste[0].length === 1) {
+        const nilaiStr = barisPaste[0][0].trim().replace(',', '.');
+        inputDalamRentang(rng).forEach(b => b.forEach(t => {
+          t.value = nilaiStr;
+          updateNilai(parseInt(t.dataset.id), t.dataset.tp, subMap[parseInt(t.dataset.col)], nilaiStr);
+          totalSimpan++;
+        }));
+        tampilToastPaste(totalSimpan);
+        setTimeout(warnaiSemuaInputTabel, 50);
+        return;
+      }
+      startRow = rng.rmin; startCol = rng.cmin;
+    }
 
     barisPaste.forEach((koloms, ri) => {
       koloms.forEach((val, ci) => {
@@ -2209,7 +2409,7 @@
       toast.innerHTML = `<span class="material-icons-round" style="font-size:16px;">content_paste_go</span><span id="toastPasteMsg"></span>`;
       document.body.appendChild(toast);
     }
-    document.getElementById('toastPasteMsg').innerText = `${jumlah} sel berhasil di-paste dari Excel`;
+    document.getElementById('toastPasteMsg').innerText = `${jumlah} sel berhasil di-paste`;
     // Animasi masuk
     setTimeout(() => { toast.style.opacity='1'; toast.style.transform='translateX(-50%) translateY(0)'; }, 10);
     // Animasi keluar
