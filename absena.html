@@ -474,11 +474,11 @@
     .inp-nilai.nilai-merah  { color:#f87171 !important; background:rgba(239,68,68,0.08) !important; border-color:rgba(239,68,68,0.3) !important; }
     .inp-nilai.nilai-kuning { color:#fbbf24 !important; background:rgba(251,191,36,0.07) !important; border-color:rgba(251,191,36,0.25) !important; }
     .inp-nilai.nilai-hijau  { color:#34d399 !important; background:rgba(52,211,153,0.07) !important; border-color:rgba(52,211,153,0.25) !important; }
-    .inp-nilai.nilai-orange { color:#fb923c !important; background:rgba(249,115,22,0.09) !important; border-color:rgba(249,115,22,0.35) !important; }
+    .inp-nilai.nilai-orange { color:#38bdf8 !important; background:rgba(56,189,248,0.09) !important; border-color:rgba(56,189,248,0.35) !important; }
     /* Warna sel Nilai Rapor */
     .td-rapor.rapor-merah  { color:#f87171 !important; background:rgba(239,68,68,0.10) !important; }
     .td-rapor.rapor-kuning { color:#fbbf24 !important; background:rgba(251,191,36,0.10) !important; }
-    .td-rapor.rapor-orange { color:#fb923c !important; background:rgba(249,115,22,0.12) !important; }
+    .td-rapor.rapor-orange { color:#38bdf8 !important; background:rgba(56,189,248,0.12) !important; }
     .td-rapor.rapor-hijau  { color:#34d399 !important; background:rgba(52,211,153,0.10) !important; }
     .inp-nilai:focus { background:rgba(192,24,42,0.12); border-color:rgba(192,24,42,0.5); }
     .inp-nh:focus { background:rgba(234,179,8,0.1); border-color:rgba(234,179,8,0.4); }
@@ -1980,7 +1980,7 @@
   }
 
   // ===== PEWARNAAN OTOMATIS INPUT NILAI =====
-  // Merah < 80 | Kuning 80–84,4 | Orange 84,5–90,4 | Hijau ≥ 90,5
+  // Merah < 80 | Kuning 80–84,4 | Biru 84,5–90,4 | Hijau ≥ 90,5
   function kelasWarnaNilai(v) {
     if (v < 80)   return 'merah';
     if (v < 84.5) return 'kuning';
