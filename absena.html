@@ -1512,12 +1512,6 @@ html[data-tema="terang"] [style*=" color:#6366f1"]{color:#0f12a8 !important}
 html[data-tema="terang"] [style^="color: rgb(99, 102, 241)"]{color:#0f12a8 !important}
 html[data-tema="terang"] [style*=";color: rgb(99, 102, 241)"]{color:#0f12a8 !important}
 html[data-tema="terang"] [style*=" color: rgb(99, 102, 241)"]{color:#0f12a8 !important}
-html[data-tema="terang"] [style^="color:#a5b4fc"]{color:#0b27ad !important}
-html[data-tema="terang"] [style*=";color:#a5b4fc"]{color:#0b27ad !important}
-html[data-tema="terang"] [style*=" color:#a5b4fc"]{color:#0b27ad !important}
-html[data-tema="terang"] [style^="color: rgb(165, 180, 252)"]{color:#0b27ad !important}
-html[data-tema="terang"] [style*=";color: rgb(165, 180, 252)"]{color:#0b27ad !important}
-html[data-tema="terang"] [style*=" color: rgb(165, 180, 252)"]{color:#0b27ad !important}
 html[data-tema="terang"] [style^="background:rgba(124,58,237,0.12)"]{background:rgba(124,58,237,0.28) !important}
 html[data-tema="terang"] [style*=";background:rgba(124,58,237,0.12)"]{background:rgba(124,58,237,0.28) !important}
 html[data-tema="terang"] [style*=" background:rgba(124,58,237,0.12)"]{background:rgba(124,58,237,0.28) !important}
@@ -1610,6 +1604,14 @@ html[data-tema="terang"] [style^="color:rgb(52, 211, 153)"]{color:#21976c !impor
 html[data-tema="terang"] [style*=";color:rgb(52, 211, 153)"]{color:#21976c !important}
 html[data-tema="terang"] [style*=" color:rgb(52, 211, 153)"]{color:#21976c !important}
 html[data-tema="terang"] [style*="color: rgb(52, 211, 153)"]{color:#21976c !important}
+html[data-tema="terang"] [style^="color:#38bdf8"]{color:#0b7bad !important}
+html[data-tema="terang"] [style*=";color:#38bdf8"]{color:#0b7bad !important}
+html[data-tema="terang"] [style*=" color:#38bdf8"]{color:#0b7bad !important}
+html[data-tema="terang"] [style*="color: #38bdf8"]{color:#0b7bad !important}
+html[data-tema="terang"] [style^="color:rgb(56, 189, 248)"]{color:#0b7bad !important}
+html[data-tema="terang"] [style*=";color:rgb(56, 189, 248)"]{color:#0b7bad !important}
+html[data-tema="terang"] [style*=" color:rgb(56, 189, 248)"]{color:#0b7bad !important}
+html[data-tema="terang"] [style*="color: rgb(56, 189, 248)"]{color:#0b7bad !important}
 /* TEMA-TERANG-AUTO END */
 /* TEMA-TERANG-MANUAL BEGIN */
 html[data-tema="terang"] { color-scheme: light; }
@@ -1681,6 +1683,10 @@ html[data-tema="terang"] [style*="linear-gradient(135deg,#c0182a,#8b0f1c)"] {
 
 /* Dropdown pilih Sumatif/TP: versi terang */
 html[data-tema="terang"] #selectTP { background:linear-gradient(135deg,#dbeafe,#bfdbfe) !important; color:#1e3a8a !important; border:1px solid rgba(37,99,235,0.4) !important; box-shadow:none !important; }
+
+/* Sel RAPOR di tabel rekap: latar netral agar warna angka terbaca */
+html[data-tema="terang"] .tabel-leger td.td-rapor-leger { background:rgba(37,99,235,0.08) !important; }
+html[data-tema="terang"] [style*="background:rgba(124,58,237,0.12)"] { background:rgba(37,99,235,0.08) !important; }
 
 /* TEMA-TERANG-MANUAL END */
 </style>
@@ -2905,6 +2911,17 @@ html[data-tema="terang"] #selectTP { background:linear-gradient(135deg,#dbeafe,#
     const v = parseFloat(String(el.innerText).replace(',', '.'));
     if (isNaN(v)) return;
     el.classList.add('rapor-' + kelasWarnaNilai(v));
+  }
+
+  // Warna teks nilai untuk tabel Rekap e-Rapor (aturan sama dengan kotak input)
+  // Merah < 80 | Kuning 80–84,4 | Biru langit 84,5–90,4 | Hijau ≥ 90,5
+  function warnaNilaiHex(v) {
+    const n = parseFloat(String(v).replace(',', '.'));
+    if (v === '' || v === null || v === undefined || isNaN(n)) return '#334155';
+    if (n < 80)   return '#f87171';
+    if (n < 84.5) return '#fbbf24';
+    if (n < 90.5) return '#38bdf8';
+    return '#4ade80';
   }
 
   function warnaiSemuaInputTabel() {
@@ -4209,8 +4226,8 @@ html[data-tema="terang"] #selectTP { background:linear-gradient(135deg,#dbeafe,#
       html+=`<tr><td>${idx+1}</td><td style="font-weight:800;color:#e2e8f0;">${s.noAbsen}</td><td style="text-align:left;font-weight:700;color:#e2e8f0;">${s.nama}</td>`;
       mapelList.forEach(m=>{
         const p=s.paket[m]||{tp1_nilai:'',tp2_nilai:'',tp3_nilai:'',tp4_nilai:'',asas:'',nilai_rapor_akhir:''};
-        html+=`<td style="color:#fbbf24;font-weight:800;">${p.tp1_nilai}</td><td style="color:#fbbf24;font-weight:800;">${p.tp2_nilai}</td><td style="color:#fbbf24;font-weight:800;">${p.tp3_nilai}</td><td style="color:#fbbf24;font-weight:800;">${p.tp4_nilai}</td>`;
-        html+=`<td style="color:#a5b4fc;">${p.asas}</td><td style="background:rgba(124,58,237,0.12);color:#c4b5fd;font-weight:900;">${p.nilai_rapor_akhir!==''?parseInt(p.nilai_rapor_akhir):''}</td>`;
+        html+=`<td style="color:${warnaNilaiHex(p.tp1_nilai)};font-weight:800;">${p.tp1_nilai}</td><td style="color:${warnaNilaiHex(p.tp2_nilai)};font-weight:800;">${p.tp2_nilai}</td><td style="color:${warnaNilaiHex(p.tp3_nilai)};font-weight:800;">${p.tp3_nilai}</td><td style="color:${warnaNilaiHex(p.tp4_nilai)};font-weight:800;">${p.tp4_nilai}</td>`;
+        html+=`<td style="color:${warnaNilaiHex(p.asas)};font-weight:800;">${p.asas}</td><td style="background:rgba(124,58,237,0.12);color:${warnaNilaiHex(p.nilai_rapor_akhir)};font-weight:900;">${p.nilai_rapor_akhir!==''?parseInt(p.nilai_rapor_akhir):''}</td>`;
       });
       html+=`<td style="color:#34d399;font-weight:800;">${s.kehadiran}%</td></tr>`;
     });
@@ -4342,15 +4359,15 @@ html[data-tema="terang"] #selectTP { background:linear-gradient(135deg,#dbeafe,#
         html+=`<tr><td>${idx+1}</td><td style="color:#64748b;">${row.nis||'-'}</td><td style="font-weight:800;color:#e2e8f0;">${row.noAbsen}</td><td style="text-align:left;font-weight:700;color:#e2e8f0;">${row.nama}</td>`;
         daftarMapelTampil.forEach(m=>{
           const p=row.paketNilaiMapel[m]||{tp1_nilai:"",tp1_ket:"-",tp2_nilai:"",tp2_ket:"-",tp3_nilai:"",tp3_ket:"-",tp4_nilai:"",tp4_ket:"-",sumatif_akhir:"",asas:"",nilai_rapor_akhir:""};
-          const warnaSum = p.sumatif_akhir===""?"#334155":p.sumatif_akhir>=91?"#4ade80":p.sumatif_akhir>=80?"#fbbf24":"#f87171";
-          const warnaAsas= p.asas===""?"#334155":p.asas>=91?"#4ade80":p.asas>=80?"#fbbf24":"#f87171";
-          html+=`<td style="color:#fbbf24;font-weight:800;">${p.tp1_nilai}</td><td style="color:#475569;">${p.tp1_ket}</td>`;
-          html+=`<td style="color:#fbbf24;font-weight:800;">${p.tp2_nilai}</td><td style="color:#475569;">${p.tp2_ket}</td>`;
-          html+=`<td style="color:#fbbf24;font-weight:800;">${p.tp3_nilai}</td><td style="color:#475569;">${p.tp3_ket}</td>`;
-          html+=`<td style="color:#fbbf24;font-weight:800;">${p.tp4_nilai}</td><td style="color:#475569;">${p.tp4_ket}</td>`;
+          const warnaSum = warnaNilaiHex(p.sumatif_akhir);
+          const warnaAsas= warnaNilaiHex(p.asas);
+          html+=`<td style="color:${warnaNilaiHex(p.tp1_nilai)};font-weight:800;">${p.tp1_nilai}</td><td style="color:#475569;">${p.tp1_ket}</td>`;
+          html+=`<td style="color:${warnaNilaiHex(p.tp2_nilai)};font-weight:800;">${p.tp2_nilai}</td><td style="color:#475569;">${p.tp2_ket}</td>`;
+          html+=`<td style="color:${warnaNilaiHex(p.tp3_nilai)};font-weight:800;">${p.tp3_nilai}</td><td style="color:#475569;">${p.tp3_ket}</td>`;
+          html+=`<td style="color:${warnaNilaiHex(p.tp4_nilai)};font-weight:800;">${p.tp4_nilai}</td><td style="color:#475569;">${p.tp4_ket}</td>`;
           html+=`<td style="color:${warnaSum};font-weight:800;">${p.sumatif_akhir}</td>`;
           html+=`<td style="color:${warnaAsas};font-weight:800;">${p.asas}</td>`;
-          html+=`<td class="td-rapor-leger">${p.nilai_rapor_akhir}</td>`;
+          html+=`<td class="td-rapor-leger" style="color:${warnaNilaiHex(p.nilai_rapor_akhir)};">${p.nilai_rapor_akhir}</td>`;
         });
         html+=`<td style="color:#34d399;font-weight:800;">${row.kehadiran}%</td></tr>`;
       });
