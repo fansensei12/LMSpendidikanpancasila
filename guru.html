@@ -1610,6 +1610,10 @@
               </div>
             </div>
             <div id="sesiListBody" class="mt-2">
+              <div class="input-group input-group-sm mb-2">
+                <span class="input-group-text"><i class="fa-solid fa-magnifying-glass"></i></span>
+                <input type="search" class="form-control" id="absenSesiCari" placeholder="Cari pertemuan lama: judul, target, tanggal, atau materi..." oninput="absenSesiQ = this.value; absenSesiShown = ABSEN_SESI_HALAMAN; renderAbsenSesiTabel()">
+              </div>
               <div class="rekap-table-scroll"><table class="table table-rekap mb-0">
                 <thead><tr><th>Pertemuan</th><th>Target</th><th>Token</th><th>Status</th><th class="text-center">Hadir</th><th>Aksi</th></tr></thead>
                 <tbody id="absenSesiBody"></tbody></table></div>
@@ -4491,13 +4495,17 @@
         else if (!(res && res.expired)) Popup.error(res ? res.message : 'Gagal menyimpan keterangan materi');
       } catch (err) { Popup.error('Gagal terhubung ke server: ' + err.message); }
     }
-    async function loadSesiAbsenAdmin() {
-      const tb = document.getElementById('absenSesiBody');
-      if (!swrPeek('getSesiAbsenAdmin', {})) tb.innerHTML = '<tr><td colspan="6" class="text-center py-3 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat...</td></tr>';
-      const render = res => {
-        if (!res || !res.success) { if (!(res && res.expired)) tb.innerHTML = `<tr><td colspan="6" class="text-danger text-center py-3">${escHtml(res ? res.message : 'Gagal memuat')}</td></tr>`; return; }
-      absenSesiCache = {}; res.data.forEach(s => absenSesiCache[s.id] = s);
-      tb.innerHTML = res.data.length ? res.data.map(s => `
+    // ===== Daftar sesi presensi: tampil bertahap + pencarian (semua sesi lama bisa dibuka) =====
+    const ABSEN_SESI_HALAMAN = 30;
+    let absenSesiAll = [], absenSesiShown = ABSEN_SESI_HALAMAN, absenSesiQ = '';
+    function absenSesiLebih() { absenSesiShown += ABSEN_SESI_HALAMAN; renderAbsenSesiTabel(); }
+    function renderAbsenSesiTabel() {
+      const tb = document.getElementById('absenSesiBody'); if (!tb) return;
+      const q = absenSesiQ.trim().toLowerCase();
+      const daftar = q ? absenSesiAll.filter(s => [s.judul, s.target, s.dibuat, s.materi].join(' ').toLowerCase().includes(q)) : absenSesiAll;
+      if (!daftar.length) { tb.innerHTML = '<tr><td colspan="6" class="text-center py-3 text-muted">' + (q ? 'Tidak ada pertemuan yang cocok dengan pencarian.' : 'Belum ada sesi presensi.') + '</td></tr>'; return; }
+      const tampil = daftar.slice(0, absenSesiShown);
+      tb.innerHTML = tampil.map(s => `
         <tr><td class="fw-semibold">${escHtml(s.judul)}<div class="text-muted" style="font-size:.72rem">${escHtml(s.dibuat)}</div>
           <div class="small mt-1" style="max-width:280px;white-space:normal">${s.materi ? `<i class="fa-solid fa-book-open text-primary me-1"></i>${escHtml(s.materi)}` : '<span class="text-muted fst-italic">Belum ada keterangan materi</span>'}
             <button class="btn btn-sm btn-link p-0 ms-1 align-baseline" title="Ubah keterangan materi" onclick="ubahMateriAbsen('${escHtml(s.id)}')"><i class="fa-solid fa-pen-to-square"></i></button></div></td>
@@ -4508,8 +4516,18 @@
         <td>${s.buka ? `<span class="badge bg-success">Buka</span><div class="small text-muted">s.d. ${escHtml(s.tutup)}</div>` : '<span class="badge bg-secondary">Tutup</span>'}</td>
         <td class="text-center fw-bold">${s.hadir}</td>
         <td><button class="btn btn-sm btn-outline-primary py-0" onclick="showAbsenDetail('${escHtml(s.id)}')">Detail</button>
-            ${s.buka ? `<button class="btn btn-sm btn-outline-danger py-0" onclick="tutupAbsen('${escHtml(s.id)}')">Tutup</button>` : ''}</td></tr>`).join('')
-        : '<tr><td colspan="6" class="text-center py-3 text-muted">Belum ada sesi presensi.</td></tr>';
+            ${s.buka ? `<button class="btn btn-sm btn-outline-danger py-0" onclick="tutupAbsen('${escHtml(s.id)}')">Tutup</button>` : ''}</td></tr>`).join('') +
+        (daftar.length > tampil.length
+          ? `<tr><td colspan="6" class="text-center py-2"><button class="btn btn-sm btn-outline-secondary" onclick="absenSesiLebih()">Tampilkan ${Math.min(ABSEN_SESI_HALAMAN, daftar.length - tampil.length)} lagi <span class="text-muted">(sisa ${daftar.length - tampil.length} dari ${daftar.length})</span></button></td></tr>`
+          : `<tr><td colspan="6" class="text-center py-2 small text-muted">Menampilkan semua ${daftar.length} pertemuan${q ? ' yang cocok' : ''}.</td></tr>`);
+    }
+    async function loadSesiAbsenAdmin() {
+      const tb = document.getElementById('absenSesiBody');
+      if (!swrPeek('getSesiAbsenAdmin', {})) tb.innerHTML = '<tr><td colspan="6" class="text-center py-3 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat...</td></tr>';
+      const render = res => {
+        if (!res || !res.success) { if (!(res && res.expired)) tb.innerHTML = `<tr><td colspan="6" class="text-danger text-center py-3">${escHtml(res ? res.message : 'Gagal memuat')}</td></tr>`; return; }
+      absenSesiCache = {}; res.data.forEach(s => absenSesiCache[s.id] = s);
+      absenSesiAll = res.data; renderAbsenSesiTabel();
       };
       try { await swr('getSesiAbsenAdmin', {}, render); }
       catch (err) { tb.innerHTML = `<tr><td colspan="6" class="text-danger text-center py-3">${escHtml(err.message)}</td></tr>`; }
